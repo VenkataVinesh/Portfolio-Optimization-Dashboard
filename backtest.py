@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from optimization import RISK_FREE, max_sharpe, synthetic_market
+from optimization import RISK_FREE, OptimizationError, max_sharpe, synthetic_market
 
 
 def covariance(history: np.ndarray, shrinkage: float = 0.0) -> np.ndarray:
@@ -45,4 +45,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except OptimizationError as exc:
+        raise SystemExit(str(exc)) from None
