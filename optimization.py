@@ -36,6 +36,10 @@ def sharpe(w: np.ndarray, mu: np.ndarray, cov: np.ndarray, rf: float = RISK_FREE
     return (ret - rf) / vol
 
 
+class OptimizationError(RuntimeError):
+    """The solver failed or returned invalid portfolio weights."""
+
+
 def _solve(objective, n: int, extra_constraints=()) -> np.ndarray:
     constraints = [{"type": "eq", "fun": lambda w: np.sum(w) - 1.0}, *extra_constraints]
     res = sco.minimize(
@@ -43,8 +47,15 @@ def _solve(objective, n: int, extra_constraints=()) -> np.ndarray:
         bounds=[(0.0, 1.0)] * n, constraints=constraints, options={"ftol": 1e-12, "maxiter": 500},
     )
     if not res.success:
-        raise RuntimeError(res.message)
-    return res.x
+        raise OptimizationError(f"Portfolio optimisation failed: {res.message}")
+    w = np.asarray(res.x)
+    if w.shape != (n,) or not np.isfinite(w).all():
+        raise OptimizationError("Expected one finite weight per asset.")
+    if abs(w.sum() - 1.0) > 1e-8:
+        raise OptimizationError("Portfolio weights must sum to one.")
+    if (w < 0).any() or (w > 1).any():
+        raise OptimizationError("Portfolio weights must be between zero and one.")
+    return w
 
 
 def max_sharpe(mu: np.ndarray, cov: np.ndarray, rf: float = RISK_FREE) -> np.ndarray:
@@ -109,4 +120,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except OptimizationError as exc:
+        raise SystemExit(str(exc)) from None
