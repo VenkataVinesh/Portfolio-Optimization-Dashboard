@@ -39,19 +39,39 @@ pip install -r requirements-dev.txt && pytest -q
 
 Expected return 16.55%, volatility 18.00%, Sharpe 0.809.
 
+## Rolling backtest on synthetic data
+
+Run `python backtest.py`. It draws 240 synthetic monthly returns per asset from the seeded
+market. Each month, the optimiser estimates annualised means and covariance from the previous
+60 months. It applies the weights to the next month only. Equal weighting rebalances on the
+same dates. Both strategies use the same 180 test months.
+
+The NumPy shrinkage option keeps each variance and scales off-diagonal covariances by
+`1 - shrinkage`. The default is zero. The comparison also uses a fixed 50% shrinkage.
+
+| Strategy | Annualised out-of-sample Sharpe (synthetic data) |
+|---|---:|
+| Equal weight | 0.771 |
+| Max Sharpe with sample covariance | 0.947 |
+| Max Sharpe with 50% shrinkage | 0.944 |
+
+On this synthetic path, sample covariance gave the highest Sharpe. Both optimiser variants
+beat equal weighting. The score uses annualised arithmetic mean return less the risk-free
+rate, divided by annualised sample volatility.
+
 ## Limitations
 
-- Synthetic inputs. With real data, the estimates of μ dominate the result: mean-variance
-  optimisation is notoriously sensitive to expected-return error. Shrinkage or Black-Litterman would
-  be the next step.
-- Single period, long-only, no transaction costs, no turnover limits.
+- One seeded synthetic path cannot establish which strategy will perform better in a market.
+- Covariance shrinkage leaves the estimated mean returns unchanged and subject to sampling error.
+- Long-only, no transaction costs, no turnover limits.
 - Despite the repository name, this is a script, not a dashboard.
 
 ## Project layout
 
 ```
 optimization.py     model, solvers, plot
-tests/              pytest: PD covariance, constraints, optimality, frontier dominance
+backtest.py         rolling monthly comparison on synthetic returns
+tests/              pytest: rolling fits, shrinkage, PD covariance, constraints, optimality, frontier dominance
 ```
 
 ## License
