@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from backtest import covariance, rolling_backtest
+from backtest import covariance, net_returns, rolling_backtest, turnover
 from optimization import max_sharpe
 
 
@@ -35,3 +35,26 @@ def test_shrinkage_preserves_variances_and_scales_covariances():
     np.testing.assert_allclose(covariance(history, 0.5), (sample + np.diag(sample.diagonal())) / 2)
     with pytest.raises(ValueError):
         covariance(history, 1.1)
+
+
+# Month 1 growth is (1.5, 1.0), so a 50/50 portfolio drifts to 60/40. Month 2 growth is (1.0, 1.2).
+@pytest.mark.parametrize("weights, traded, net", [
+    ([[0.5, 0.5], [0.5, 0.5]], [1.0, 0.2], [0.99 * 1.25 - 1, 0.998 * 1.1 - 1]),
+    ([[0.5, 0.5], [0.6, 0.4]], [1.0, 0.0], [0.99 * 1.25 - 1, 0.08]),
+    ([[1.0, 0.0], [0.0, 1.0]], [1.0, 2.0], [0.99 * 1.5 - 1, 0.98 * 1.2 - 1]),
+], ids=["equal weight", "buy and hold", "full switch"])
+def test_turnover_and_costs_match_hand_computed_values(weights, traded, net):
+    prices = np.array([[100.0, 100.0], [150.0, 100.0], [150.0, 120.0]])
+    asset_returns = prices[1:] / prices[:-1] - 1
+    weights = np.array(weights)
+    gross = (weights * asset_returns).sum(axis=1)
+    amounts = turnover(weights, asset_returns)
+    np.testing.assert_allclose(amounts, traded, atol=1e-12)
+    np.testing.assert_allclose(net_returns(gross, amounts, 100), net)
+    np.testing.assert_allclose(net_returns(gross, amounts, 0), gross)
+
+
+@pytest.mark.parametrize("cost_bps", [-1, 5000])
+def test_net_returns_rejects_invalid_cost(cost_bps):
+    with pytest.raises(ValueError):
+        net_returns(np.array([0.01]), np.array([1.0]), cost_bps)

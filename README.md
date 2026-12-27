@@ -57,13 +57,32 @@ The NumPy shrinkage option keeps each variance and scales off-diagonal covarianc
 
 On this synthetic path, sample covariance gave the highest Sharpe. Both optimiser variants
 beat equal weighting. The score uses annualised arithmetic mean return less the risk-free
-rate, divided by annualised sample volatility.
+rate, divided by annualised sample volatility. The table is before trading costs.
+
+### Turnover and assumed trading costs
+
+The same command prints mean monthly turnover for each strategy, then annualised return and
+Sharpe net of a proportional cost. The default levels are 0, 10, 25 and 50 basis points of
+traded value. These are assumptions, not measured costs. To set others:
+
+```bash
+python backtest.py --cost-bps 5 20 100
+```
+
+- Turnover is value bought plus value sold, as a fraction of the portfolio. Swapping the whole
+  portfolio counts as 200%.
+- Weights drift with asset returns during the month. Each trade is measured from the drifted
+  weights, so equal weighting also pays to rebalance.
+- The first month pays for the initial purchase from cash, a turnover of 100%. The printed mean
+  turnover leaves it out, but the net returns include it. There is no final sale.
+- Each month's net return is `(1 - cost × turnover) × (1 + return) - 1`.
 
 ## Limitations
 
 - One seeded synthetic path cannot establish which strategy will perform better in a market.
 - Covariance shrinkage leaves the estimated mean returns unchanged and subject to sampling error.
-- Long-only, no transaction costs, no turnover limits.
+- Long-only, no turnover limits. The optimiser ignores trading costs when it picks weights.
+- Costs are a flat assumed rate for every asset, with no market impact or fixed fees.
 - Despite the repository name, this is a script, not a dashboard.
 
 ## Project layout
@@ -71,7 +90,7 @@ rate, divided by annualised sample volatility.
 ```
 optimization.py     model, solvers, plot
 backtest.py         rolling monthly comparison on synthetic returns
-tests/              pytest: rolling fits, shrinkage, PD covariance, constraints, optimality, frontier dominance
+tests/              pytest: rolling fits, turnover and costs, shrinkage, PD covariance, constraints, optimality, frontier dominance
 ```
 
 ## License
