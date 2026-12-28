@@ -43,26 +43,34 @@ def test_metrics_on_correlated_returns():
     assert sharpe(w, mu, cov, rf=0.01) == pytest.approx(0.06 / vol)
 
 
-@pytest.mark.parametrize("optimizer", [min_variance, max_sharpe])
 @pytest.mark.parametrize("history", [
     pytest.param([[0.00, 0.00], [0.10, 0.20], [0.20, 0.40]], id="collinear"),
-    pytest.param([[0.00, 0.0625], [0.125, 0.25], [0.25, 0.0625]], id="equal-means"),
     pytest.param([[0.00, 0.00], [0.00, 0.10], [0.00, 0.20]], id="constant"),
 ])
-def test_degenerate_portfolio(optimizer, history):
+@pytest.mark.parametrize("optimizer, expected", [
+    (min_variance, [1, 0]),
+    (max_sharpe, [0, 1]),
+])
+def test_singular_covariance_corner_weights(history, optimizer, expected):
     history = np.array(history)
     w = optimizer(history.mean(axis=0), covariance(history))
     assert_portfolio(w, 2)
+    np.testing.assert_allclose(w, expected, atol=1e-5)
 
 
-def test_max_sharpe_with_riskless_asset_above_risk_free_rate():
+@pytest.mark.parametrize("optimizer", [min_variance, max_sharpe])
+def test_equal_means_give_inverse_variance_weights(optimizer):
+    history = np.array([[0.00, 0.0625], [0.125, 0.25], [0.25, 0.0625]])
+    # Equal positive excess returns and diagonal variances in the ratio 4:3.
+    w = optimizer(history.mean(axis=0), covariance(history))
+    assert_portfolio(w, 2)
+    np.testing.assert_allclose(w, [3 / 7, 4 / 7], atol=1e-5)
+
+
+def test_max_sharpe_rejects_riskless_asset_above_risk_free_rate():
     history = np.array([[0.125, 0.0], [0.125, 0.125], [0.125, 0.25]])
-    try:
-        w = max_sharpe(history.mean(axis=0), covariance(history))
-    except OptimizationError as error:
-        assert str(error)
-    else:
-        assert_portfolio(w, 2)
+    with pytest.raises(OptimizationError):
+        max_sharpe(history.mean(axis=0), covariance(history))
 
 
 def test_single_training_month_is_rejected():
